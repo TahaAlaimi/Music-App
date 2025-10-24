@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Music App — Deezer</title>
+
+    <style>
+        /* ===== Reset & Layout ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(180deg, #f7f7fb 0%, #fff 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+            color: #333;
+        }
+
+        /* ===== Search Bar ===== */
+        .search-bar {
+            display: flex;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 2rem;
+        }
+
+        .search-bar input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: 1px solid #ccc;
+            border-radius: 8px 0 0 8px;
+            outline: none;
+            font-size: 1rem;
+        }
+
+        .search-bar button {
+            padding: 0.8rem 1.5rem;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 0 8px 8px 0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .search-bar button:hover {
+            background: #4338ca;
+        }
+
+        /* ===== Track List ===== */
+        .tracks {
+            display: grid;
+            gap: 1rem;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .track-card {
+            display: flex;
+            align-items: center;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            padding: 0.8rem;
+            gap: 1rem;
+        }
+
+        .track-card img {
+            width: 64px;
+            height: 64px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+
+        .track-info {
+            flex: 1;
+        }
+
+        .track-title {
+            font-weight: 600;
+            color: #111;
+        }
+
+        .track-artist {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .play-btn {
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            color: #4f46e5;
+            border-radius: 6px;
+            padding: 0.4rem 0.8rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .play-btn:hover {
+            background: #e0e7ff;
+        }
+
+        /* ===== Player Bar ===== */
+        .player {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            padding: 0.8rem 1rem;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 600px;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .player img {
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+        }
+
+        .player-info {
+            flex: 1;
+        }
+
+        .player-info div {
+            line-height: 1.2;
+        }
+
+        .player small {
+            color: #666;
+        }
+
+        .no-results {
+            text-align: center;
+            color: #888;
+            margin-top: 2rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>music · deezer</h1>
+
+    <form class="search-bar" id="searchForm">
+        <input type="search" id="query" placeholder="Search tracks, artists, albums..." />
+        <button type="submit">Search</button>
+    </form>
+
+    <div class="tracks" id="tracks"></div>
+
+    <div class="player" id="player" style="display:none;">
+        <img id="playerCover" src="" alt="cover">
+        <div class="player-info">
+            <div id="playerTitle"></div>
+            <small id="playerArtist"></small>
+        </div>
+        <audio id="audio" controls></audio>
+    </div>
+
+    <script>
+        const form = document.getElementById('searchForm');
+        const queryInput = document.getElementById('query');
+        const tracksDiv = document.getElementById('tracks');
+        const player = document.getElementById('player');
+        const playerCover = document.getElementById('playerCover');
+        const playerTitle = document.getElementById('playerTitle');
+        const playerArtist = document.getElementById('playerArtist');
+        const audio = document.getElementById('audio');
+
+        // new proxy that works fine
+        const PROXY = 'https://corsproxy.io/?';
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const q = queryInput.value.trim();
+            if (!q) return;
+            searchTracks(q);
+        });
+
+        async function searchTracks(query) {
+            tracksDiv.innerHTML = '<div class="no-results">Searching...</div>';
+            try {
+                const url = `${PROXY}https://api.deezer.com/search?q=${encodeURIComponent(query)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!data.data || data.data.length === 0) {
+                    tracksDiv.innerHTML = '<div class="no-results">No results found.</div>';
+                    return;
+                }
+
+                renderTracks(data.data);
+            } catch (err) {
+                console.error(err);
+                tracksDiv.innerHTML = '<div class="no-results">Error fetching results.</div>';
+            }
+        }
+
+        function renderTracks(tracks) {
+            tracksDiv.innerHTML = '';
+            tracks.forEach(track => {
+                const card = document.createElement('div');
+                card.className = 'track-card';
+
+                const img = document.createElement('img');
+                img.src = track.album.cover_small;
+
+                const info = document.createElement('div');
+                info.className = 'track-info';
+                info.innerHTML = `
+        <div class="track-title">${track.title}</div>
+        <div class="track-artist">${track.artist.name}</div>
+      `;
+
+                const btn = document.createElement('button');
+                btn.className = 'play-btn';
+                btn.textContent = 'Play';
+                btn.onclick = () => playTrack(track);
+
+                card.append(img, info, btn);
+                tracksDiv.appendChild(card);
+            });
+        }
+
+        function playTrack(track) {
+            player.style.display = 'flex';
+            playerCover.src = track.album.cover_small;
+            playerTitle.textContent = track.title;
+            playerArtist.textContent = track.artist.name;
+            audio.src = track.preview;
+            audio.play();
+        }
+    </script>
+
+
+</body>
+
+</html>
